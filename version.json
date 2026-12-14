@@ -1,0 +1,43 @@
+{
+  "version_code": 161,
+  "version_name": "2.0.8",
+  "min_supported_version_code": 2,
+  "changelog": [
+    "New way of loading chats, made so long chats open fast and can't crash the app by running out of memory: a chat now opens on its newest messages and loads older ones as you scroll up, for every agent (Antigravity, Claude Code, Codex, OpenCode and DeepSeek Harness). Chats you opened recently show at once while they load, and once you are back at the end of a chat its older part is let go again",
+    "Big tool outputs in a chat come in shortened, and the full text loads when you open the tool's card. Opening a chat no longer flashes or jumps up and down while it loads",
+    "Chats always open at their end (the remembered scroll position is gone). Whenever you have scrolled up, a ↓ button in the middle takes you back to the end; the ↑ button is gone",
+    "Scrolling very far up a huge chat now stops loading older messages before the app could run out of memory, with a note saying so. Going back to the end of the chat frees that memory again",
+    "Fixed \"Loading earlier messages\" spinning forever in some long chats: Claude Code chats whose process is still running (also after Stop), and Claude Code, Codex and OpenCode chats with very big turns (for Claude Code over Connect to PC, the PC side needs updating too)",
+    "Custom AntiGem Plugins: a plugin now has a details page before you install it: who made and listed it, its source, license, size and links, and in plain words what it can do (the websites it can act on, its permissions, tools and skills). An update shows what it asks for that is new",
+    "Developer options (tap the version in Settings → About 7 times): always get beta updates, the app's live log with a filter (shared logs hide keys, e-mail and IP addresses), runtime info (memory, threads, open ports, folder sizes), a CPU & processes pill, a pseudo-language to check translations, replay the first-run setup, show one-time notices again and restart the app. And a small surprise",
+    "TalkBack: small buttons all over the app (chat, agents, Settings, Teams) are at least 48dp while TalkBack is on, every row with a switch, checkbox or radio button is one item with its name and state, and Settings search reads the number of results and keeps your place when you go back",
+    "Teams: approvals now judge a member's whole command, not just its first line (a commit message followed by git push on a later line now asks first), the Needs you row shows all of it, and Always remembers chained or multi-line commands exactly",
+    "Connect to PC: the PC lists each paired app by phone and app (\"… · AntiGem\" or \"… · AntiGem Dev\"), so both apps on one phone can be paired and told apart",
+    "Settings search: Clear recent searches",
+    "Fixed Jarvis reporting an error after it had changed a setting successfully",
+    "Notes: export and import your notes from the Notes menu to back them up or move them to another phone",
+    "Terminal: now uses Termux's classic black look by default; turn on Use app theme in Settings → Terminal to use the app's theme colors and wallpaper again",
+    "Antigravity: if Google asks to verify your account while chatting (HTTP 403 VALIDATION_REQUIRED), AntiGem now opens the Verify Account dialog to verify in your browser",
+    "Teams: Codex members using a custom provider model now run even when signed out of ChatGPT",
+    "Voice call: fixed speakerphone echo loops on Qualcomm and other phones by enabling hardware echo cancellation and 48 kHz playback",
+    "Terminal: fixed crashes on 16 KB page-size Android devices and emulators with 16 KB-aligned Termux native libraries",
+    "Fixed crashes when Android restores screens after the app is killed in the background",
+    "Added a Support / Donate page in Settings, and removed TelemetryDeck analytics from the app"
+  ],
+  "is_critical": false,
+  "beta": {
+    "version_code": 167,
+    "version_name": "2.0.9-beta.6",
+    "changelog": [
+      "Redesigned group and team chats. They now appear alongside other conversations in the sidebar, and the sidebar and New Chat offer shortcuts to start a group, message a member, or open Teams Hub",
+      "Changing a team member's model or provider now takes effect on their next reply in an existing chat. Teams overflow menus now open next to their buttons",
+      "Added a draggable button that opens the live Virtual screen preview while the display is running. Minimize the preview to return to the button",
+      "The floating pet now comes back after Android closes AntiGem or you swipe the app out of Recents. With Always enabled, it also returns after a reboot. Choosing Exit hides it until you reopen AntiGem",
+      "Fixed a startup crash and an issue that prevented agents from starting when you opened AntiGem through a floating chat",
+      "Codex and Claude Code now show when a custom API is configured. If your selected model requires sign-in, New Chat offers configured API models and keeps your draft. Codex also shows when you're using an OpenAI API key and offers Switch to ChatGPT in Account & CLI",
+      "OpenCode now loads its models automatically, including when you use another agent by default. Model and provider switches take effect before the next message, including after a rate-limit error",
+      "You can open the model picker and check usage during a reply, then switch models once the reply finishes or you stop it. Fixed idle chats showing a reply in progress after switching conversations in OpenCode, Codex, or DeepSeek Harness",
+      "The token usage pill now has a borderless look and softer colors for input, output, cache hits, cost, and model name"
+    ]
+  }
+}
