@@ -196,7 +196,7 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                 Icon(Icons.Outlined.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("AntiGem Pro Command Center", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                    Text("DevilForge AI Command Center", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                     Text("Unlimited Local/HF Spaces + BYOK Failover & Parallel Workflow", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 }
                 Button(onClick = { showProEngine = true }) { Text("Open") }
@@ -213,7 +213,7 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("AntiGem Pro Engine", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                            Text("DevilForge AI Engine", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
                             IconButton(onClick = { showProEngine = false }) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Close")
                             }

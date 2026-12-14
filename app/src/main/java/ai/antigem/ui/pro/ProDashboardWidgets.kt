@@ -94,7 +94,7 @@ fun ProControlCenter(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "ANTIGEM PRO ENGINE",
+                        "DEVILFORGE AI ENGINE",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.4.sp,
