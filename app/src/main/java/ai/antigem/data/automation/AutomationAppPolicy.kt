@@ -85,21 +85,7 @@ object AutomationAppPolicy {
             "Ask the user to select this app in AntiGem Pro → Settings → Android Automation → Selected Apps."
     }
 
-    /**
-     * Checks whether a shell command targets a non-allowed package when allowlist mode is active.
-     * Blocks `am start`, `am force-stop`, `pm uninstall`, `pm clear`, `monkey -p` for non-allowed packages.
-     */
-    fun checkShellCommand(context: Context, command: String): String? {
-        if (!isAllowlistEnabled(context)) return null
-        val allowed = getAllowedPackages(context) + context.packageName
-        val pkgRegex = Regex("""(?:am\s+start[^\n]*?-n\s+|am\s+force-stop\s+|pm\s+(?:uninstall|clear|disable|enable)\s+|monkey\s+-p\s+)([A-Za-z0-9_.]+)""")
-        for (match in pkgRegex.findAll(command)) {
-            val raw = match.groupValues[1]
-            val pkg = raw.substringBefore('/')
-            if (pkg !in allowed) {
-                return blockedMessage(pkg)
-            }
-        }
-        return null
-    }
+    fun strictModeMessage(action: String): String =
+        "$action is blocked while Selected-App Policy is on, because it can reach apps outside the allowed list. " +
+            "Ask the user to turn the policy off if this is really needed."
 }

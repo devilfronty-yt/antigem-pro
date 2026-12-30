@@ -330,6 +330,7 @@ object AndroidAutomation {
                 "android_press_key" -> pressKey(svc, args.getString("key"), t)
                 "android_virtual_screen" -> virtualScreen(context, svc, args)
                 "android_install_apk" -> withShell {
+                    if (AutomationAppPolicy.isAllowlistEnabled(context)) return@withShell error(AutomationAppPolicy.strictModeMessage("Installing APKs"))
                     val out = DeviceAccess.installApk(args.getString("path")).output.trim()
                     if (out.contains("Success")) text("Installed.\n$out") else error(out.ifBlank { "install failed" })
                 }
@@ -341,8 +342,8 @@ object AndroidAutomation {
                     text("Force-stopped $pkg.")
                 }
                 "android_adb_shell" -> withShell {
+                    if (AutomationAppPolicy.isAllowlistEnabled(context)) return@withShell error(AutomationAppPolicy.strictModeMessage("Shell commands"))
                     val cmd = args.getString("command")
-                    AutomationAppPolicy.checkShellCommand(context, cmd)?.let { return@withShell error(it) }
                     val seconds = args.optInt("timeout_seconds", 30).coerceIn(1, 300)
                     val result = DeviceAccess.shell(cmd, seconds)
                     val out = result.output.ifBlank { "(no output)" }.let { if (it.length > 60_000) it.take(60_000) + "\n…(truncated)" else it }
@@ -486,6 +487,7 @@ object AndroidAutomation {
             }
             "move_app" -> {
                 val pkg = packageArg(args)
+                if (!AutomationAppPolicy.isPackageAllowed(context, pkg)) return error(AutomationAppPolicy.blockedMessage(pkg))
                 val toMain = when (args.optString("to").lowercase()) {
                     "main" -> true
                     "virtual" -> false
@@ -718,7 +720,8 @@ object AndroidAutomation {
             else listOfNotNull(topAppRoot(svc, t.displayId)?.let { "${it.packageName}" to it })
         } else if (allWindows) svc.windows.mapNotNull { w -> w.root?.let { "${w.title ?: it.packageName} (${windowType(w.type)})" to it } }
         else listOfNotNull(mainRoot(svc)?.let { "${it.packageName}" to it })
-        if (roots.isEmpty()) return if (t.virtual) "Nothing on the virtual screen yet: open an app with android_launch_app. (If one is open, its content isn't readable: try android_screenshot.)"
+        val visibleRoots = roots.filter { AutomationAppPolicy.isPackageAllowed(svc, it.second.packageName?.toString()) }
+        if (visibleRoots.isEmpty()) return if (t.virtual) "Nothing on the virtual screen yet: open an app with android_launch_app. (If one is open, its content isn't readable: try android_screenshot.)"
             else "No window content available (the screen may be off, or showing a secure lock screen)."
         val out = StringBuilder()
         var count = 0
@@ -769,7 +772,7 @@ object AndroidAutomation {
         }
 
         if (t.virtual) out.append("Virtual screen ").append(screenSizeText()).append('\n')
-        roots.forEach { (title, root) ->
+        visibleRoots.forEach { (title, root) ->
             out.append("Window: ").append(title).append('\n')
             walk(root, 1)
         }
@@ -992,7 +995,7 @@ object AndroidAutomation {
         while (System.currentTimeMillis() < end) {
             val roots = if (t.virtual) windowsOn(svc, t.displayId).mapNotNull { it.root }
                 else svc.windows.mapNotNull { it.root }.ifEmpty { listOfNotNull(svc.rootInActiveWindow) }
-            val found = roots.any { root -> root.findAccessibilityNodeInfosByText(wanted).any { it.isVisibleToUser } }
+            val found = roots.filter { AutomationAppPolicy.isPackageAllowed(svc, it.packageName?.toString()) }.any { root -> root.findAccessibilityNodeInfosByText(wanted).any { it.isVisibleToUser } }
             if (found != gone) return text(if (gone) "\"$wanted\" is gone." else "\"$wanted\" is on screen.")
             delay(300)
         }

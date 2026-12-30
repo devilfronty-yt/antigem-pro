@@ -167,7 +167,7 @@ fun ProControlCenter(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Smart Context Compaction", fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                        Text("Trims old turns to cut token usage by 60–80%", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text("Shortens older messages in long conversations", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                     Switch(
                         checked = compactionOn,

@@ -84,86 +84,100 @@ object ParallelWorkflowRunner {
         val progressMap = nodes.associate { it.id to NodeProgress(it) }.toMutableMap()
         _state.value = WorkflowState(running = true, goal = goal, nodes = progressMap.toMap())
 
-        val completed = mutableSetOf<String>()
-        val remaining = nodes.toMutableList()
+        try {
+            val completed = mutableSetOf<String>()
+            val remaining = nodes.toMutableList()
 
-        while (remaining.isNotEmpty()) {
-            val ready = remaining.filter { node -> node.dependsOn.all { it in completed } }
-            if (ready.isEmpty()) {
-                // Unresolvable dependency cycle or upstream failure: mark remaining as failed
-                remaining.forEach { n ->
-                    progressMap[n.id] = progressMap.getValue(n.id).copy(
-                        status = NodeStatus.FAILED,
-                        error = "Skipped due to unmet or failed dependency."
-                    )
+            while (remaining.isNotEmpty()) {
+                val ready = remaining.filter { node -> node.dependsOn.all { it in completed } }
+                if (ready.isEmpty()) {
+                    // Unresolvable dependency cycle or upstream failure: mark remaining as failed
+                    remaining.forEach { n ->
+                        progressMap[n.id] = progressMap.getValue(n.id).copy(
+                            status = NodeStatus.FAILED,
+                            error = "Skipped due to unmet or failed dependency."
+                        )
+                    }
+                    _state.value = _state.value.copy(nodes = progressMap.toMap())
+                    break
                 }
-                _state.value = _state.value.copy(nodes = progressMap.toMap())
-                break
+
+                ready.map { node ->
+                    async {
+                        semaphore.withPermit {
+                            val start = System.currentTimeMillis()
+                            progressMap[node.id] = progressMap.getValue(node.id).copy(status = NodeStatus.RUNNING)
+                            _state.value = _state.value.copy(nodes = progressMap.toMap())
+
+                            val depContext = node.dependsOn.mapNotNull { depId ->
+                                progressMap[depId]?.takeIf { it.output.isNotBlank() }?.let {
+                                    "### Output from ${it.node.role}:\n${it.output}"
+                                }
+                            }.joinToString("\n\n")
+
+                            val userPrompt = buildString {
+                                append("Goal: ").append(goal)
+                                if (depContext.isNotBlank()) {
+                                    append("\n\nUpstream context:\n").append(depContext)
+                                }
+                            }
+
+                            val res = ProviderRouter.chatWithFailover(
+                                context = context,
+                                messages = listOf(
+                                    ProviderRouter.ChatMessage("system", node.systemPrompt),
+                                    ProviderRouter.ChatMessage("user", userPrompt)
+                                )
+                            )
+                            val elapsed = System.currentTimeMillis() - start
+                            res.onSuccess { out ->
+                                progressMap[node.id] = progressMap.getValue(node.id).copy(
+                                    status = NodeStatus.DONE,
+                                    output = out.content,
+                                    providerName = out.usedEndpoint.name,
+                                    elapsedMs = elapsed
+                                )
+                                synchronized(completed) { completed.add(node.id) }
+                            }.onFailure { err ->
+                                progressMap[node.id] = progressMap.getValue(node.id).copy(
+                                    status = NodeStatus.FAILED,
+                                    error = err.message ?: "Unknown error",
+                                    elapsedMs = elapsed
+                                )
+                            }
+                            _state.value = _state.value.copy(nodes = progressMap.toMap())
+                        }
+                    }
+                }.awaitAll()
+
+                remaining.removeAll(ready.toSet())
+                if (ready.any { progressMap[it.id]?.status == NodeStatus.FAILED }) {
+                    // Continue so independent branches can finish, dependent ones will be skipped next pass
+                }
             }
 
-            ready.map { node ->
-                async {
-                    semaphore.withPermit {
-                        val start = System.currentTimeMillis()
-                        progressMap[node.id] = progressMap.getValue(node.id).copy(status = NodeStatus.RUNNING)
-                        _state.value = _state.value.copy(nodes = progressMap.toMap())
-
-                        val depContext = node.dependsOn.mapNotNull { depId ->
-                            progressMap[depId]?.takeIf { it.output.isNotBlank() }?.let {
-                                "### Output from ${it.node.role}:\n${it.output}"
-                            }
-                        }.joinToString("\n\n")
-
-                        val userPrompt = buildString {
-                            append("Goal: ").append(goal)
-                            if (depContext.isNotBlank()) {
-                                append("\n\nUpstream context:\n").append(depContext)
-                            }
-                        }
-
-                        val res = ProviderRouter.chatWithFailover(
-                            context = context,
-                            messages = listOf(
-                                ProviderRouter.ChatMessage("system", node.systemPrompt),
-                                ProviderRouter.ChatMessage("user", userPrompt)
-                            )
-                        )
-                        val elapsed = System.currentTimeMillis() - start
-                        res.onSuccess { out ->
-                            progressMap[node.id] = progressMap.getValue(node.id).copy(
-                                status = NodeStatus.DONE,
-                                output = out.content,
-                                providerName = out.usedEndpoint.name,
-                                elapsedMs = elapsed
-                            )
-                            synchronized(completed) { completed.add(node.id) }
-                        }.onFailure { err ->
-                            progressMap[node.id] = progressMap.getValue(node.id).copy(
-                                status = NodeStatus.FAILED,
-                                error = err.message ?: "Unknown error",
-                                elapsedMs = elapsed
-                            )
-                        }
-                        _state.value = _state.value.copy(nodes = progressMap.toMap())
+            val summary = progressMap["synthesizer"]?.output?.takeIf { it.isNotBlank() }
+                ?: progressMap.values.lastOrNull { it.status == NodeStatus.DONE }?.output
+            val finalState = WorkflowState(
+                running = false,
+                goal = goal,
+                nodes = progressMap.toMap(),
+                finalSummary = summary
+            )
+            _state.value = finalState
+            finalState
+        } finally {
+            // Cancelled (e.g. the dialog was closed) or crashed: unlock the Run button.
+            if (_state.value.running) {
+                _state.value = _state.value.copy(
+                    running = false,
+                    nodes = _state.value.nodes.mapValues { (_, p) ->
+                        if (p.status == NodeStatus.RUNNING || p.status == NodeStatus.PENDING) {
+                            p.copy(status = NodeStatus.FAILED, error = "Stopped before it finished.")
+                        } else p
                     }
-                }
-            }.awaitAll()
-
-            remaining.removeAll(ready.toSet())
-            if (ready.any { progressMap[it.id]?.status == NodeStatus.FAILED }) {
-                // Continue so independent branches can finish, dependent ones will be skipped next pass
+                )
             }
         }
-
-        val summary = progressMap["synthesizer"]?.output?.takeIf { it.isNotBlank() }
-            ?: progressMap.values.lastOrNull { it.status == NodeStatus.DONE }?.output
-        val finalState = WorkflowState(
-            running = false,
-            goal = goal,
-            nodes = progressMap.toMap(),
-            finalSummary = summary
-        )
-        _state.value = finalState
-        finalState
     }
 }

@@ -16,7 +16,7 @@ import java.net.URL
  * 1. Unlimited Local / Cloud-GPU / HuggingFace Spaces endpoints (Ollama, llama.cpp).
  * 2. Free/BYOK Cloud API failover pool (Groq, Gemini OpenAI-compat, OpenRouter :free, DeepSeek).
  * 3. Automatic 429/5xx cooldown & failover to the next healthy endpoint.
- * 4. Smart Context Compaction to reduce prompt token usage by 60-80%.
+ * 4. Context compaction: shortens older messages in long conversations.
  */
 object ProviderRouter {
     private const val PREFS_NAME = "antigem_pro_provider_router"
@@ -165,7 +165,16 @@ object ProviderRouter {
             }
             _endpoints.value = updated
         }
-        Result.failure(lastError ?: IllegalStateException("All providers failed."))
+        val cause = lastError
+        Result.failure(
+            if (cause is java.io.IOException) {
+                IllegalStateException(
+                    "Could not reach any AI server (${cause.message}). Start Ollama or llama.cpp on this phone, " +
+                        "or tap '+ Add Endpoint' and enter a server URL and API key.",
+                    cause
+                )
+            } else cause ?: IllegalStateException("All providers failed.")
+        )
     }
 
     private fun callOpenAiCompatible(
